@@ -1,1 +1,15 @@
-/* You can add global styles to this file, and also import other style files */
+@import 'tailwindcss';
+
+:root {
+  --ql-gold: #f5b942;
+  --ql-xp: #a78bfa;
+  --ql-danger: #f87171;
+  --ql-panel: #17131f;
+  --ql-border: #2a2338;
+}
+
+.ql-panel {
+  background: var(--ql-panel);
+  border: 1px solid var(--ql-border);
+  border-radius: 12px;
+}
