@@ -39,7 +39,7 @@ export interface MoveData {
       }
     </mat-dialog-content>
     <mat-dialog-actions align="end">
-      <button mat-button mat-dialog-close>Cancel</button>
+      <button mat-button [mat-dialog-close]="undefined">Cancel</button>
     </mat-dialog-actions>
   `,
 })

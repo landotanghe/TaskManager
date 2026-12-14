@@ -37,6 +37,97 @@ describe('QuestStore', () => {
     return { long, mid, short };
   }
 
+  async function staleTwin(): Promise<QuestStore> {
+    const twin = TestBed.runInInjectionContext(() => new QuestStore());
+    await twin.load();
+    return twin;
+  }
+
+  describe('concurrent writes', () => {
+    it('grants a one-off task once when completed twice at the same time', async () => {
+      const task = await store.addTask(taskInput());
+      const gains = await Promise.all([store.completeTask(task.id), store.completeTask(task.id)]);
+      expect(gains.filter((g) => g !== null)).toHaveLength(1);
+      expect(store.totals().xp).toBe(25);
+    });
+
+    it('grants a one-off task once when another tab already completed it', async () => {
+      const task = await store.addTask(taskInput());
+      const otherTab = await staleTwin();
+      await store.completeTask(task.id);
+      expect(await otherTab.completeTask(task.id)).toBeNull();
+      await store.load();
+      expect(store.totals().xp).toBe(25);
+    });
+
+    it('reverses once when another tab already un-completed', async () => {
+      const task = await store.addTask(taskInput());
+      await store.completeTask(task.id);
+      const otherTab = await staleTwin();
+      await store.uncompleteTask(task.id);
+      await otherTab.uncompleteTask(task.id);
+      await store.load();
+      expect(store.totals().xp).toBe(0);
+    });
+
+    it('reverses a recurring occurrence once when another tab already did', async () => {
+      const task = await store.addTask(taskInput({ repeat: { kind: 'daily', startDate: DAY } }));
+      await store.completeTask(task.id, DAY);
+      const otherTab = await staleTwin();
+      await store.uncompleteTask(task.id, DAY);
+      await otherTab.uncompleteTask(task.id, DAY);
+      await store.load();
+      expect(store.totals().xp).toBe(0);
+    });
+
+    it('grants a goal bonus once when another tab already completed it', async () => {
+      const { short } = await chain();
+      const otherTab = await staleTwin();
+      await store.completeGoal(short.id);
+      expect(await otherTab.completeGoal(short.id)).toBeNull();
+      await store.load();
+      expect(store.totals().xp).toBe(100);
+    });
+
+    it('reverses a goal bonus once when another tab already re-opened it', async () => {
+      const { short } = await chain();
+      await store.completeGoal(short.id);
+      const otherTab = await staleTwin();
+      await store.uncompleteGoal(short.id);
+      await otherTab.uncompleteGoal(short.id);
+      await store.load();
+      expect(store.totals().xp).toBe(0);
+    });
+
+    it('refuses a purchase when another tab already spent the gold', async () => {
+      const task = await store.addTask(taskInput({ difficulty: 'epic' }));
+      await store.completeTask(task.id);
+      const reward = await store.addReward({ title: 'Snack', price: 15, cooldownDays: null, oneTime: false });
+      const otherTab = await staleTwin();
+      await store.purchase(reward.id);
+      await expect(otherTab.purchase(reward.id)).rejects.toBeInstanceOf(QuestError);
+      await store.load();
+      expect(store.totals().gold).toBe(5);
+    });
+  });
+
+  it('refuses to complete a recurring task on a day it is not due', async () => {
+    const task = await store.addTask(taskInput({ repeat: { kind: 'weekdays', days: [1], startDate: DAY } }));
+    await expect(store.completeTask(task.id, '2026-12-15')).rejects.toBeInstanceOf(QuestError);
+    expect(store.totals().xp).toBe(0);
+  });
+
+  it('moves today forward when the date changes', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 14, 23, 59));
+    store.refreshToday();
+    expect(store.today()).toBe('2026-12-14');
+    vi.setSystemTime(new Date(2026, 11, 15, 0, 30));
+    store.refreshToday();
+    expect(store.today()).toBe('2026-12-15');
+    vi.useRealTimers();
+  });
+
   it('grants xp and gold for completing a task', async () => {
     const task = await store.addTask(taskInput());
     expect(await store.completeTask(task.id)).toEqual({ xp: 25, gold: 5, levelBefore: 1, levelAfter: 1 });

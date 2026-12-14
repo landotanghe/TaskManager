@@ -16,6 +16,10 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes, withHashLocation(), withComponentInputBinding()),
     provideAppInitializer(() => {
       const store = inject(QuestStore);
+      const refreshToday = () => store.refreshToday();
+      document.addEventListener('visibilitychange', refreshToday);
+      window.addEventListener('focus', refreshToday);
+      setInterval(refreshToday, 60_000);
       void store.requestPersistence();
       return store.load();
     }),

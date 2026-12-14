@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { MatButtonModule } from '@angular/material/button';
 import { RouterLink } from '@angular/router';
 import { QuestStore } from '../../data/quest-store';
-import { todayIso } from '../../domain/dates';
 import { Goal, GOAL_LEVELS } from '../../domain/model';
 import { rootGoalOf } from '../../domain/tree';
 import { GoalActions } from '../../shared/goal-actions.service';
@@ -74,7 +73,7 @@ export class QuestMapPage {
   private readonly store = inject(QuestStore);
   protected readonly actions = inject(GoalActions);
   protected readonly levelLabel = LEVEL_LABEL;
-  protected readonly today = signal(todayIso());
+  protected readonly today = this.store.today;
   protected readonly showFame = signal(false);
 
   protected readonly roots = computed(() =>

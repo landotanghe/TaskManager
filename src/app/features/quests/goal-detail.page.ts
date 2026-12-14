@@ -3,7 +3,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { Router, RouterLink } from '@angular/router';
 import { QuestStore } from '../../data/quest-store';
-import { todayIso } from '../../domain/dates';
 import { Goal } from '../../domain/model';
 import { canSuggestCompletion, goalProgress, isOverdue, rootGoalOf } from '../../domain/tree';
 import { GoalActions } from '../../shared/goal-actions.service';
@@ -110,7 +109,7 @@ export class GoalDetailPage {
   protected readonly goalActions = inject(GoalActions);
   private readonly taskActions = inject(TaskActions);
   protected readonly levelLabel = LEVEL_LABEL;
-  protected readonly today = signal(todayIso());
+  protected readonly today = this.store.today;
   protected readonly showCompleted = signal(false);
 
   protected readonly goal = computed(() => this.store.index().goalsById.get(this.id()));

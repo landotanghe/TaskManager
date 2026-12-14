@@ -2,7 +2,6 @@ import { inject, Injectable } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import { firstValueFrom } from 'rxjs';
 import { NewTask, QuestStore } from '../data/quest-store';
-import { todayIso } from '../domain/dates';
 import { Task } from '../domain/model';
 import { CelebrationService } from './celebration.service';
 import { confirm } from './confirm-dialog.component';
@@ -15,14 +14,17 @@ export class TaskActions {
   private readonly dialog = inject(MatDialog);
   private readonly celebration = inject(CelebrationService);
 
-  isDoneToday(task: Task, today = todayIso()): boolean {
+  isDoneToday(task: Task): boolean {
+    const today = this.store.today();
     return task.repeat ? !!this.store.completedDates().get(task.id)?.has(today) : !!task.completedAt;
   }
 
   async toggle(task: Task): Promise<void> {
+    this.store.refreshToday();
+    const today = this.store.today();
     try {
-      if (this.isDoneToday(task)) await this.store.uncompleteTask(task.id);
-      else this.celebration.xpGained(await this.store.completeTask(task.id));
+      if (this.isDoneToday(task)) await this.store.uncompleteTask(task.id, today);
+      else this.celebration.xpGained(await this.store.completeTask(task.id, today));
     } catch (e) {
       this.celebration.showError(e);
     }

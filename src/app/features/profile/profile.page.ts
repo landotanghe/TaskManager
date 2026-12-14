@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { QuestStore } from '../../data/quest-store';
-import { todayIso } from '../../domain/dates';
 import { completionsPerWeek } from '../../domain/ledger';
 import { LedgerEntry } from '../../domain/model';
 
@@ -91,7 +90,7 @@ export class ProfilePage {
   protected readonly level = this.store.level;
   protected readonly totals = this.store.totals;
 
-  protected readonly weeks = computed(() => completionsPerWeek(this.store.ledger(), todayIso(), 12));
+  protected readonly weeks = computed(() => completionsPerWeek(this.store.ledger(), this.store.today(), 12));
   protected readonly maxCount = computed(() => Math.max(1, ...this.weeks().map((w) => w.count)));
   protected readonly chartLabel = computed(
     () => `Tasks completed per week: ${this.weeks().map((w) => `${w.weekStart} ${w.count}`).join(', ')}`,

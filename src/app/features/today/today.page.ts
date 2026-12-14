@@ -5,7 +5,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { RouterLink } from '@angular/router';
 import { QuestStore } from '../../data/quest-store';
-import { todayIso, toIsoDate } from '../../domain/dates';
+import { toIsoDate } from '../../domain/dates';
 import { Task } from '../../domain/model';
 import { isDueOn } from '../../domain/recurrence';
 import { CelebrationService } from '../../shared/celebration.service';
@@ -57,7 +57,7 @@ export class TodayPage {
   private readonly celebration = inject(CelebrationService);
   protected readonly actions = inject(TaskActions);
 
-  protected readonly today = signal(todayIso());
+  protected readonly today = this.store.today;
   protected readonly quickTitle = signal('');
 
   protected readonly sections = computed<Section[]>(() => {

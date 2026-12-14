@@ -10,7 +10,7 @@ import {
 } from '../domain/ledger';
 import { levelInfo } from '../domain/leveling';
 import { Completion, Goal, IsoDate, LedgerEntry, Purchase, Reward, Task } from '../domain/model';
-import { validateRepeatRule } from '../domain/recurrence';
+import { isDueOn, validateRepeatRule } from '../domain/recurrence';
 import { purchaseBlock, PurchaseBlock, validateReward } from '../domain/shop';
 import { ExportFile, QuestData, toExportFile } from '../domain/transfer';
 import { buildTreeIndex, canMoveTo, planGoalDeletion } from '../domain/tree';
@@ -56,6 +56,7 @@ export class QuestStore {
   private readonly _rewards = signal<Reward[]>([]);
   private readonly _purchases = signal<Purchase[]>([]);
   private readonly _persisted = signal<boolean | null>(null);
+  private readonly _today = signal(todayIso());
 
   readonly goals = this._goals.asReadonly();
   readonly tasks = this._tasks.asReadonly();
@@ -64,6 +65,7 @@ export class QuestStore {
   readonly rewards = this._rewards.asReadonly();
   readonly purchases = this._purchases.asReadonly();
   readonly persisted = this._persisted.asReadonly();
+  readonly today = this._today.asReadonly();
 
   readonly index = computed(() => buildTreeIndex(this._goals(), this._tasks()));
   readonly completedDates = computed(() => {
@@ -77,6 +79,10 @@ export class QuestStore {
   });
   readonly totals = computed(() => ledgerTotals(this._ledger()));
   readonly level = computed(() => levelInfo(this.totals().xp));
+
+  refreshToday(): void {
+    this._today.set(todayIso());
+  }
 
   async load(): Promise<void> {
     const [goals, tasks, completions, ledger, rewards, purchases] = await Promise.all([
@@ -140,6 +146,7 @@ export class QuestStore {
     const entry = goalEntry(goal.id, goal.level, at);
     return this.withGain(entry, () =>
       this.db.transaction('rw', this.db.goals, this.db.ledger, async () => {
+        if ((await this.db.goals.get(id))?.completedAt) throw new QuestError('Already completed');
         await this.db.goals.update(id, { completedAt: at });
         await this.db.ledger.add(entry);
       }),
@@ -149,10 +156,10 @@ export class QuestStore {
   async uncompleteGoal(id: string): Promise<void> {
     const goal = this.goal(id);
     if (!goal.completedAt) return;
-    const active = activeEntryFor(this._ledger(), goal.id);
     await this.db.transaction('rw', this.db.goals, this.db.ledger, async () => {
+      if (!(await this.db.goals.get(id))?.completedAt) return;
       await this.db.goals.update(id, { completedAt: null });
-      if (active) await this.db.ledger.add(reversalOf(active, nowIso()));
+      await this.reverseActiveEntry(goal.id, nowIso());
     });
     await this.load();
   }
@@ -222,11 +229,13 @@ export class QuestStore {
       const entry = taskEntry(task.id, task.difficulty, at);
       return this.withGain(entry, () =>
         this.db.transaction('rw', this.db.tasks, this.db.ledger, async () => {
+          if ((await this.db.tasks.get(id))?.completedAt) throw new QuestError('Already completed');
           await this.db.tasks.update(id, { completedAt: at });
           await this.db.ledger.add(entry);
         }),
       );
     }
+    if (!isDueOn(task.repeat, date)) throw new QuestError('This task is not due on that day');
     if (this.completedDates().get(id)?.has(date)) return null;
     const completion: Completion = { id: crypto.randomUUID(), taskId: id, date, at };
     const entry = taskEntry(completion.id, task.difficulty, at);
@@ -244,19 +253,17 @@ export class QuestStore {
     const task = this.task(id);
     const at = nowIso();
     if (!task.repeat) {
-      if (!task.completedAt) return;
-      const active = activeEntryFor(this._ledger(), task.id);
       await this.db.transaction('rw', this.db.tasks, this.db.ledger, async () => {
+        if (!(await this.db.tasks.get(id))?.completedAt) return;
         await this.db.tasks.update(id, { completedAt: null });
-        if (active) await this.db.ledger.add(reversalOf(active, at));
+        await this.reverseActiveEntry(task.id, at);
       });
     } else {
-      const completion = this._completions().find((c) => c.taskId === id && c.date === date);
-      if (!completion) return;
-      const active = activeEntryFor(this._ledger(), completion.id);
       await this.db.transaction('rw', this.db.completions, this.db.ledger, async () => {
+        const completion = await this.db.completions.where({ taskId: id, date }).first();
+        if (!completion) return;
         await this.db.completions.delete(completion.id);
-        if (active) await this.db.ledger.add(reversalOf(active, at));
+        await this.reverseActiveEntry(completion.id, at);
       });
     }
     await this.load();
@@ -297,10 +304,11 @@ export class QuestStore {
   async purchase(rewardId: string): Promise<void> {
     const reward = this._rewards().find((r) => r.id === rewardId);
     if (!reward || reward.archived) throw new QuestError('Reward not available');
-    const block = purchaseBlock(reward, this._purchases(), this.totals().gold, new Date());
-    if (block) throw new QuestError(blockMessage(block));
     const purchase: Purchase = { id: crypto.randomUUID(), rewardId, at: nowIso() };
     await this.db.transaction('rw', this.db.purchases, this.db.ledger, async () => {
+      const gold = ledgerTotals(await this.db.ledger.toArray()).gold;
+      const block = purchaseBlock(reward, await this.db.purchases.toArray(), gold, new Date());
+      if (block) throw new QuestError(blockMessage(block));
       await this.db.purchases.add(purchase);
       await this.db.ledger.add(purchaseEntry(purchase.id, reward.price, purchase.at));
     });
@@ -339,6 +347,16 @@ export class QuestStore {
       Promise.all(this.db.allTables.map((t) => t.clear())),
     );
     await this.load();
+  }
+
+  private async reverseActiveEntry(refId: string, at: string): Promise<void> {
+    const candidates = await this.db.ledger.where('refId').equals(refId).toArray();
+    const reversals = await this.db.ledger
+      .where('refId')
+      .anyOf(candidates.map((e) => e.id))
+      .toArray();
+    const active = activeEntryFor([...candidates, ...reversals], refId);
+    if (active) await this.db.ledger.add(reversalOf(active, at));
   }
 
   private async withGain(entry: LedgerEntry, write: () => Promise<unknown>): Promise<XpGain | null> {

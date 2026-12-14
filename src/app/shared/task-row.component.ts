@@ -4,7 +4,7 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatMenuModule } from '@angular/material/menu';
 import { QuestStore } from '../data/quest-store';
 import { DIFFICULTY_XP, IsoDate, Task } from '../domain/model';
-import { streak } from '../domain/recurrence';
+import { isDueOn, streak } from '../domain/recurrence';
 import { isOverdue, rootGoalOf } from '../domain/tree';
 import { TaskActions } from './task-actions.service';
 
@@ -20,6 +20,7 @@ import { TaskActions } from './task-actions.service';
     >
       <mat-checkbox
         [checked]="done()"
+        [disabled]="!dueToday()"
         (change)="actions.toggle(task())"
         [aria-label]="(done() ? 'Un-complete ' : 'Complete ') + task().title"
       />
@@ -38,6 +39,9 @@ import { TaskActions } from './task-actions.service';
           }
           @if (task().repeat) {
             <span>🔁 {{ repeatLabel() }}</span>
+            @if (!dueToday()) {
+              <span>Not due today</span>
+            }
             @if (streakCount() > 0) {
               <span class="text-orange-300">🔥 {{ streakCount() }}</span>
             }
@@ -67,6 +71,10 @@ export class TaskRow {
   protected readonly done = computed(() => {
     const task = this.task();
     return task.repeat ? !!this.store.completedDates().get(task.id)?.has(this.today()) : !!task.completedAt;
+  });
+  protected readonly dueToday = computed(() => {
+    const repeat = this.task().repeat;
+    return !repeat || isDueOn(repeat, this.today());
   });
   protected readonly xp = computed(() => DIFFICULTY_XP[this.task().difficulty]);
   protected readonly overdue = computed(() => isOverdue(this.task(), this.today()));

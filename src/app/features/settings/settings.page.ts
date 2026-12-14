@@ -66,7 +66,7 @@ export class SettingsPage {
     link.href = url;
     link.download = exportFileName(new Date());
     link.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
 
   protected async importFile(input: HTMLInputElement): Promise<void> {
