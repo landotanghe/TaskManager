@@ -27,7 +27,7 @@ export interface DeleteGoalResult {
         <mat-form-field class="w-full">
           <mat-label>Move them to</mat-label>
           <mat-select [(ngModel)]="replacementId">
-            <mat-option [value]="null">{{ fallbackLabel }}</mat-option>
+            <mat-option [value]="NONE">{{ fallbackLabel }}</mat-option>
             @for (g of replacements(); track g.id) {
               <mat-option [value]="g.id">{{ g.title }}</mat-option>
             }
@@ -37,7 +37,7 @@ export interface DeleteGoalResult {
     </mat-dialog-content>
     <mat-dialog-actions align="end">
       <button mat-button mat-dialog-close>Cancel</button>
-      <button mat-flat-button class="!bg-red-700" [mat-dialog-close]="{ replacementId: replacementId() }">
+      <button mat-flat-button class="!bg-red-700" [mat-dialog-close]="result()">
         Delete
       </button>
     </mat-dialog-actions>
@@ -47,7 +47,9 @@ export class DeleteGoalDialog {
   protected readonly data = inject<{ goal: Goal }>(MAT_DIALOG_DATA);
   private readonly store = inject(QuestStore);
 
-  protected readonly replacementId = signal<string | null>(null);
+  protected readonly NONE = '';
+  protected readonly replacementId = signal(this.NONE);
+  protected readonly result = computed<DeleteGoalResult>(() => ({ replacementId: this.replacementId() || null }));
   protected readonly fallbackLabel =
     this.data.goal.level === 'short' ? 'Inbox (tasks)' : 'Nowhere — keep them as unlinked goals';
   protected readonly childGoals = computed(() => this.store.index().childGoals.get(this.data.goal.id)?.length ?? 0);

@@ -43,7 +43,8 @@ const WEEKDAYS = [
   template: `
     <h2 mat-dialog-title>{{ data.task ? 'Edit task' : 'New task' }}</h2>
     <form (ngSubmit)="save()">
-      <mat-dialog-content class="flex flex-col gap-1 !pt-2 min-w-[min(28rem,80vw)]">
+      <mat-dialog-content>
+        <div class="flex flex-col gap-1 pt-2 min-w-[min(28rem,80vw)]">
         <mat-form-field>
           <mat-label>Title</mat-label>
           <input matInput name="title" [(ngModel)]="title" required cdkFocusInitial />
@@ -103,6 +104,7 @@ const WEEKDAYS = [
         @if (error()) {
           <p class="text-[var(--ql-danger)] text-sm" role="alert">{{ error() }}</p>
         }
+        </div>
       </mat-dialog-content>
       <mat-dialog-actions align="end">
         <button mat-button type="button" mat-dialog-close>Cancel</button>
