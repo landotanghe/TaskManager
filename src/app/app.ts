@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { Hud } from './shared/hud/hud.component';
 
 interface NavItem {
   path: string;
@@ -9,7 +10,7 @@ interface NavItem {
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Hud],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen flex flex-col md:flex-row">
@@ -34,6 +35,7 @@ interface NavItem {
         }
       </nav>
       <div class="flex-1 flex flex-col min-w-0 pb-20 md:pb-0">
+        <app-hud />
         <main class="flex-1 w-full max-w-4xl mx-auto p-4 md:p-6">
           <router-outlet />
         </main>

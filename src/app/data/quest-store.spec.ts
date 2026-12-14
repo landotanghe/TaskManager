@@ -1,4 +1,3 @@
-import 'fake-indexeddb/auto';
 import { TestBed } from '@angular/core/testing';
 import { NewGoal, NewTask, QuestError, QuestStore } from './quest-store';
 import { QUEST_DB_NAME, QuestDb } from './quest-db';
